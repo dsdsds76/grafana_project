@@ -1,0 +1,97 @@
+# Mimir Helm values — Monolithic mode with filesystem storage
+# Uses single-binary target to run all components in one process
+
+mimir:
+  structuredConfig:
+    # Run in monolithic mode
+    multitenancy_enabled: false
+
+    common:
+      storage:
+        backend: filesystem
+        filesystem:
+          dir: /data/mimir
+
+    blocks_storage:
+      backend: filesystem
+      filesystem:
+        dir: /data/mimir/blocks
+      tsdb:
+        dir: /data/mimir/tsdb
+
+    ruler_storage:
+      backend: filesystem
+      filesystem:
+        dir: /data/mimir/ruler
+
+    alertmanager_storage:
+      backend: filesystem
+      filesystem:
+        dir: /data/mimir/alertmanager
+
+    limits:
+      native_histograms_ingestion_enabled: true
+
+# Deploy as a single binary
+deploymentMode: monolithic
+
+# Monolithic-specific settings
+monolithic:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  persistentVolume:
+    enabled: true
+    size: 10Gi
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+
+# Disable distributed components
+ingester:
+  replicas: 0
+distributor:
+  replicas: 0
+querier:
+  replicas: 0
+query_frontend:
+  replicas: 0
+store_gateway:
+  replicas: 0
+compactor:
+  replicas: 0
+ruler:
+  replicas: 0
+alertmanager:
+  replicas: 0
+overrides_exporter:
+  replicas: 0
+query_scheduler:
+  replicas: 0
+
+# Disable sub-chart dependencies
+minio:
+  enabled: false
+
+nginx:
+  enabled: false
+
+gateway:
+  enabledNonEnterprise: false
+
+# Disable rollout operator
+rollout_operator:
+  enabled: false
+
+# Disable self-monitoring
+metaMonitoring:
+  dashboards:
+    enabled: false
+  serviceMonitor:
+    enabled: false
+  prometheusRule:
+    enabled: false

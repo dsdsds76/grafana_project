@@ -1,0 +1,44 @@
+# Tempo Helm values — Monolithic mode with local storage
+# Uses the grafana/tempo chart (not tempo-distributed)
+
+tempo:
+  # Enable multitenancy: false for simplicity
+  multitenancy_enabled: false
+
+  storage:
+    trace:
+      backend: local
+      local:
+        path: /var/tempo/traces
+      wal:
+        path: /var/tempo/wal
+
+  # Receivers — accept traces via OTLP from Alloy
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: "0.0.0.0:4317"
+        http:
+          endpoint: "0.0.0.0:4318"
+
+  # Retention period
+  retention: 72h
+
+  # Metrics generator — produces metrics from traces
+  metricsGenerator:
+    enabled: true
+    remoteWriteUrl: "http://mimir-monolithic.observability.svc.cluster.local:8080/api/v1/push"
+
+persistence:
+  enabled: true
+  size: 10Gi
+
+# Pod annotations for Alloy to scrape
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "3100"
+
+# Service type
+service:
+  type: ClusterIP

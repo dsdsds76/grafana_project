@@ -1,0 +1,107 @@
+# Grafana Helm values
+# - PostgreSQL for metadata storage (dashboards, users)
+# - Pre-provisioned data sources for Loki, Mimir, Tempo
+
+adminUser: admin
+
+# Pod annotations for Alloy scraping
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "3000"
+
+# ---- PostgreSQL database backend (Container 3) ----
+grafana.ini:
+  database:
+    type: postgres
+    host: "${pg_host}:${pg_port}"
+    name: "${pg_database}"
+    user: "${pg_user}"
+    password: "${pg_password}"
+    ssl_mode: disable
+
+  server:
+    root_url: "http://localhost:3000"
+
+  # Enable anonymous access for easier demo use
+  auth.anonymous:
+    enabled: true
+    org_role: Viewer
+
+# ---- Persistence ----
+persistence:
+  enabled: false  # Using PostgreSQL, no need for local PVC
+
+# ---- Pre-provisioned Data Sources ----
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      # Loki — Logs
+      - name: Loki
+        type: loki
+        access: proxy
+        url: http://loki.${namespace}.svc.cluster.local:3100
+        isDefault: false
+        jsonData:
+          derivedFields:
+            - datasourceUid: tempo
+              matcherRegex: '"trace_id":"(\w+)"'
+              name: TraceID
+              url: "$$${__value.raw}"
+
+      # Mimir — Metrics (Prometheus-compatible)
+      - name: Mimir
+        type: prometheus
+        access: proxy
+        url: http://mimir-monolithic.${namespace}.svc.cluster.local:8080/prometheus
+        isDefault: true
+        jsonData:
+          httpMethod: POST
+          prometheusType: Mimir
+
+      # Tempo — Traces
+      - name: Tempo
+        type: tempo
+        uid: tempo
+        access: proxy
+        url: http://tempo.${namespace}.svc.cluster.local:3100
+        isDefault: false
+        jsonData:
+          tracesToLogs:
+            datasourceUid: loki
+            tags: ["service.name"]
+            mappedTags: [{ key: "service.name", value: "service_name" }]
+            mapTagNamesEnabled: true
+            filterByTraceID: true
+            filterBySpanID: false
+          tracesToMetrics:
+            datasourceUid: mimir
+            tags: ["service.name"]
+          serviceMap:
+            datasourceUid: mimir
+          nodeGraph:
+            enabled: true
+          lokiSearch:
+            datasourceUid: loki
+
+# ---- Pre-provisioned Dashboard ----
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        orgId: 1
+        folder: ""
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+dashboardsConfigMaps:
+  default: "grafana-dashboards"
+
+# Service
+service:
+  type: ClusterIP
+  port: 80
