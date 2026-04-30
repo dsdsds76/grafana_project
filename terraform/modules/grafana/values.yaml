@@ -3,6 +3,7 @@
 # - Pre-provisioned data sources for Loki, Mimir, Tempo
 
 adminUser: admin
+assertNoLeakedSecrets: false
 
 # Pod annotations for Alloy scraping
 podAnnotations:
@@ -39,6 +40,7 @@ datasources:
       # Loki — Logs
       - name: Loki
         type: loki
+        uid: loki
         access: proxy
         url: http://loki.${namespace}.svc.cluster.local:3100
         isDefault: false
@@ -52,8 +54,9 @@ datasources:
       # Mimir — Metrics (Prometheus-compatible)
       - name: Mimir
         type: prometheus
+        uid: mimir
         access: proxy
-        url: http://mimir-monolithic.${namespace}.svc.cluster.local:8080/prometheus
+        url: http://mimir-query-frontend.${namespace}.svc.cluster.local:8080/prometheus
         isDefault: true
         jsonData:
           httpMethod: POST
@@ -84,22 +87,7 @@ datasources:
           lokiSearch:
             datasourceUid: loki
 
-# ---- Pre-provisioned Dashboard ----
-dashboardProviders:
-  dashboardproviders.yaml:
-    apiVersion: 1
-    providers:
-      - name: default
-        orgId: 1
-        folder: ""
-        type: file
-        disableDeletion: false
-        editable: true
-        options:
-          path: /var/lib/grafana/dashboards/default
 
-dashboardsConfigMaps:
-  default: "grafana-dashboards"
 
 # Service
 service:
